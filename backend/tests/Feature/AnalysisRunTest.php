@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AnalysisRun;
+use App\Models\AuditLog;
 use App\Models\FiturBulanan;
 use App\Models\HasilLof;
 use App\Models\KlasifikasiPangkalan;
@@ -164,12 +165,21 @@ test('POST /api/analisis/run dan command analysis:run menyimpan run baru k=10 id
         '*/analyze' => Http::response($mockPayload, 200),
     ]);
 
-    // 1. Uji via endpoint POST /api/analisis/run
-    $response = $this->postJson('/api/analisis/run', [
+    // 1. Pastikan nama run "baseline-k10" dilindungi dan ditolak dengan HTTP 422
+    $this->postJson('/api/analisis/run', [
         'k' => 10,
         'threshold' => 1.5,
-        'nama' => 'verifikasi-k10',
-    ]);
+        'nama' => 'baseline-k10',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['nama']);
+
+    // 2. Uji via endpoint POST /api/analisis/run dengan IP kustom untuk memverifikasi Audit Log
+    $response = $this->withServerVariables(['REMOTE_ADDR' => '10.20.30.40'])
+        ->postJson('/api/analisis/run', [
+            'k' => 10,
+            'threshold' => 1.5,
+            'nama' => 'verifikasi-k10',
+        ]);
 
     $response->assertStatus(201)
         ->assertJsonPath('data.run.nama', 'verifikasi-k10')
@@ -182,7 +192,13 @@ test('POST /api/analisis/run dan command analysis:run menyimpan run baru k=10 id
         ->and(HasilLof::where('run_id', $newRun->id)->where('flag', true)->count())->toBe(28)
         ->and(KlasifikasiPangkalan::where('run_id', $newRun->id)->count())->toBe(30);
 
-    // 2. Uji via Artisan command analysis:run
+    $auditEntry = AuditLog::where('aksi', 'analysis.run')
+        ->where('entitas_id', $newRun->id)
+        ->latest('id')
+        ->firstOrFail();
+    expect($auditEntry->ip_address)->toBe('10.20.30.40');
+
+    // 3. Uji via Artisan command analysis:run
     $this->artisan('analysis:run', [
         '--k' => 10,
         '--thr' => 1.5,
@@ -192,6 +208,7 @@ test('POST /api/analisis/run dan command analysis:run menyimpan run baru k=10 id
     $cliRun = AnalysisRun::where('nama', 'cli-k10')->firstOrFail();
     expect(HasilLof::where('run_id', $cliRun->id)->where('flag', true)->count())->toBe(28);
 
-    // Bersihkan run pengujian agar hanya baseline-k10 yang tersisa
+    // Bersihkan run & log pengujian agar hanya baseline-k10 yang tersisa
+    AuditLog::whereIn('entitas_id', [$newRun->id, $cliRun->id])->where('aksi', 'analysis.run')->delete();
     AnalysisRun::whereIn('nama', ['verifikasi-k10', 'cli-k10'])->delete();
 });

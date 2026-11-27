@@ -71,6 +71,30 @@ test('login, me, dan logout berfungsi dengan Sanctum Bearer token serta rate lim
         ->assertStatus(200)
         ->assertJsonPath('data.logged_out', true);
 
+    // POST /api/auth/register (Daftar akun baru lalu login dengan akun tersebut)
+    try {
+        $regRes = $this->postJson('/api/auth/register', [
+            'name' => 'Petugas Monev Baru',
+            'email' => 'petugas.baru@bintankab.go.id',
+            'password' => 'sandi123',
+            'password_confirmation' => 'sandi123',
+            'role' => 'petugas',
+        ]);
+        $regRes->assertStatus(201)
+            ->assertJsonPath('data.user.email', 'petugas.baru@bintankab.go.id')
+            ->assertJsonPath('data.user.role', 'petugas');
+
+        $loginNew = $this->postJson('/api/auth/login', [
+            'email' => 'petugas.baru@bintankab.go.id',
+            'password' => 'sandi123',
+        ]);
+        $loginNew->assertStatus(200)
+            ->assertJsonPath('data.user.email', 'petugas.baru@bintankab.go.id');
+    } finally {
+        \App\Models\AuditLog::where('aksi', 'auth.register')->delete();
+        User::where('email', 'petugas.baru@bintankab.go.id')->delete();
+    }
+
     // Rate limit: 5 percobaan per menit untuk email+IP yang sama
     for ($i = 0; $i < 5; $i++) {
         $this->postJson('/api/auth/login', [

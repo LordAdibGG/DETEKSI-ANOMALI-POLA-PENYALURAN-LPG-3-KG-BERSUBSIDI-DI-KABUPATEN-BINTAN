@@ -56,6 +56,52 @@ class AuthController extends Controller
         ], 200);
     }
 
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:190', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'role' => ['nullable', 'string', 'in:petugas,admin'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Alamat surel kedinasan wajib diisi.',
+            'email.email' => 'Format alamat surel tidak valid.',
+            'email.unique' => 'Alamat surel ini sudah terdaftar di sistem.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min' => 'Kata sandi minimal terdiri atas 6 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'role.in' => 'Peran pengguna harus berupa petugas atau admin.',
+        ]);
+
+        $role = $validated['role'] ?? 'petugas';
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'role' => $role,
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'aksi' => 'auth.register',
+            'entitas' => 'users',
+            'entitas_id' => $user->id,
+            'detail' => ['email' => $user->email, 'role' => $user->role],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'data' => [
+                'user' => (new UserResource($user))->resolve($request),
+            ],
+            'meta' => [
+                'message' => 'Pendaftaran akun pengawasan berhasil. Silakan masuk menggunakan akun baru Anda.',
+                'timestamp' => now()->toIso8601String(),
+            ],
+        ], 201);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         /** @var User $user */

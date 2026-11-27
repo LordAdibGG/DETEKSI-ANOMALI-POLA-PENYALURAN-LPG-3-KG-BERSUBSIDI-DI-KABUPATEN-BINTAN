@@ -8,7 +8,31 @@ import { ToastProvider } from '../components/ui/Toast';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
 
-function renderAtRoute(initialEntry: string) {
+function renderAtRoute(initialEntry: string, role: 'admin' | 'petugas' = 'petugas') {
+  if (role === 'admin') {
+    window.localStorage.setItem(
+      'lembar_pantau_user',
+      JSON.stringify({
+        id: 1,
+        name: 'Admin Setda Perekonomian',
+        email: 'admin@bintankab.go.id',
+        role: 'admin',
+      })
+    );
+    window.localStorage.setItem('lembar_pantau_token', 'demo-token-admin');
+  } else {
+    window.localStorage.setItem(
+      'lembar_pantau_user',
+      JSON.stringify({
+        id: 2,
+        name: 'Petugas Tim Monev LPG',
+        email: 'petugas@bintankab.go.id',
+        role: 'petugas',
+      })
+    );
+    window.localStorage.setItem('lembar_pantau_token', 'demo-token-petugas');
+  }
+
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -41,7 +65,7 @@ describe('Fase 8: Operasional (unggah, analisis ulang, tindak lanjut, ekspor)', 
   it('memvalidasi 4 cek laporan bulanan CSV (harian=normal, normal+fak=grand, sisa=alokasi-grand, total agen)', () => {
     const brokenCsv = [
       'bulan,id_pangkalan,nama_pangkalan,alokasi,d01,d02,d03,d04,d05,d06,d07,d08,d09,d10,d11,d12,d13,d14,d15,d16,d17,d18,d19,d20,d21,d22,d23,d24,d25,d26,d27,d28,d29,d30,d31,total_normal,total_fakultatif,sisa_alokasi,grand_total',
-      '11,P01,"A SING",1000,100,200,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,350,50,600,400',
+      '11,P01,"Pangkalan P01",1000,100,200,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,350,50,600,400',
     ].join('\n');
 
     const resBroken = validasiLaporanBulananClient(brokenCsv, null, 'admin');
@@ -52,10 +76,7 @@ describe('Fase 8: Operasional (unggah, analisis ulang, tindak lanjut, ekspor)', 
   });
 
   it('unggah bulan fiktif -> run baru tercipta -> daftar prioritas ikut berubah (P11 & P12 masuk prioritas)', async () => {
-    renderAtRoute('/operasional');
-
-    // Aktifkan peran Admin Setda terlebih dahulu
-    fireEvent.click(screen.getByTestId('role-switcher'));
+    renderAtRoute('/operasional', 'admin');
 
     const page = await screen.findByTestId('operasional-page');
     expect(within(page).getByTestId('active-run-badge')).toHaveTextContent('baseline-k10');
@@ -87,11 +108,16 @@ describe('Fase 8: Operasional (unggah, analisis ulang, tindak lanjut, ekspor)', 
     expect(rowP11).toHaveTextContent('Sporadis');
   });
 
-  it('panel parameter admin (mode Top-N), tindak lanjut + riwayat, ekspor CSV, cetak, dan audit log berfungsi', async () => {
-    renderAtRoute('/operasional');
+  it('panel parameter admin (mode Top-N), tindak lanjut + riwayat, ekspor CSV, cetak, dan audit log berfungsi (serta Audit Log disembunyikan dari Petugas)', async () => {
+    // Pastikan saat login sebagai Petugas, tabel Audit Log disembunyikan
+    const { unmount } = renderAtRoute('/operasional', 'petugas');
+    const petugasPage = await screen.findByTestId('operasional-page');
+    expect(within(petugasPage).getByTestId('audit-log-restricted')).toBeInTheDocument();
+    expect(within(petugasPage).queryByTestId('tabel-audit-log')).not.toBeInTheDocument();
+    unmount();
 
-    // Aktifkan peran Admin Setda
-    fireEvent.click(screen.getByTestId('role-switcher'));
+    // Sekarang render sebagai Admin Setda
+    renderAtRoute('/operasional', 'admin');
 
     const page = await screen.findByTestId('operasional-page');
 

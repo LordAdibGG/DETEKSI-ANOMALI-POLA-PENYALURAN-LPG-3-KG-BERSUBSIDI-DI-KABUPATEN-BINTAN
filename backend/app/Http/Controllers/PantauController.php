@@ -212,7 +212,7 @@ class PantauController extends Controller
         }
 
         rewind($handle);
-        $csvContent = stream_get_contents($handle);
+        $csvContent = "\xEF\xBB\xBF" . (string) stream_get_contents($handle);
         fclose($handle);
 
         \App\Models\AuditLog::create([
@@ -252,6 +252,7 @@ class PantauController extends Controller
             topN: $topN,
             fallbackLocal: $fallbackLocal,
             isAdmin: (bool) $request->user()?->isAdmin(),
+            ip: $request->ip() ?? '127.0.0.1',
         );
 
         return response()->json([

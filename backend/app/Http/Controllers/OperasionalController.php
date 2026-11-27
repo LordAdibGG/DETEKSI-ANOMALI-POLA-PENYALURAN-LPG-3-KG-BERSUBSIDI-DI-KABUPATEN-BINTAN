@@ -36,7 +36,31 @@ class OperasionalController extends Controller
 
     public function validasiUnggah(Request $request): JsonResponse
     {
+        $request->validate([
+            'file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
+            'csv' => ['nullable', 'string', 'max:2097152'],
+            'expected_total_agen' => ['nullable', 'integer', 'min:0'],
+        ], [
+            'file.max' => 'Ukuran berkas CSV laporan bulanan tidak boleh melebihi 2048 KB (2 MB).',
+            'file.mimes' => 'Berkas unggahan harus berformat CSV atau teks (.csv / .txt).',
+            'csv.max' => 'Ukuran teks CSV laporan bulanan tidak boleh melebihi 2048 KB (2 MB).',
+        ]);
+
         $csvContent = $this->extractCsvContent($request);
+        if (trim($csvContent) === '') {
+            return response()->json([
+                'message' => 'Isi berkas CSV laporan bulanan tidak boleh kosong.',
+                'error' => [
+                    'code' => 'EMPTY_CSV_PAYLOAD',
+                    'message' => 'Isi berkas CSV laporan bulanan tidak boleh kosong.',
+                ],
+                'meta' => [
+                    'status' => 422,
+                    'timestamp' => now()->toIso8601String(),
+                ],
+            ], 422);
+        }
+
         $expectedTotalAgen = $request->filled('expected_total_agen')
             ? (int) $request->input('expected_total_agen')
             : null;
@@ -73,13 +97,42 @@ class OperasionalController extends Controller
         }
 
         $request->validate([
+            'file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
+            'csv' => ['nullable', 'string', 'max:2097152'],
             'k' => ['nullable', 'integer', 'min:2', 'max:28'],
             'threshold' => ['nullable', 'numeric', 'min:0.5', 'max:10.0'],
             'top_n' => ['nullable', 'integer', 'min:1', 'max:30'],
-            'nama_run' => ['nullable', 'string', 'max:100'],
+            'nama_run' => [
+                'nullable',
+                'string',
+                'max:100',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (strtolower(trim((string) $value)) === 'baseline-k10') {
+                        $fail('Nama run "baseline-k10" adalah run acuan utama sistem dan tidak boleh ditimpa.');
+                    }
+                },
+            ],
+        ], [
+            'file.max' => 'Ukuran berkas CSV laporan bulanan tidak boleh melebihi 2048 KB (2 MB).',
+            'file.mimes' => 'Berkas unggahan harus berformat CSV atau teks (.csv / .txt).',
+            'csv.max' => 'Ukuran teks CSV laporan bulanan tidak boleh melebihi 2048 KB (2 MB).',
         ]);
 
         $csvContent = $this->extractCsvContent($request);
+        if (trim($csvContent) === '') {
+            return response()->json([
+                'message' => 'Isi berkas CSV laporan bulanan tidak boleh kosong.',
+                'error' => [
+                    'code' => 'EMPTY_CSV_PAYLOAD',
+                    'message' => 'Isi berkas CSV laporan bulanan tidak boleh kosong.',
+                ],
+                'meta' => [
+                    'status' => 422,
+                    'timestamp' => now()->toIso8601String(),
+                ],
+            ], 422);
+        }
+
         $k = $request->filled('k') ? (int) $request->input('k') : 10;
         $threshold = $request->filled('threshold') ? (float) $request->input('threshold') : 1.5;
         $topN = $request->filled('top_n') ? (int) $request->input('top_n') : null;
@@ -168,6 +221,19 @@ class OperasionalController extends Controller
 
     public function auditLog(Request $request): JsonResponse
     {
+        if (!$request->user()?->isAdmin()) {
+            return response()->json([
+                'error' => [
+                    'code' => 'FORBIDDEN',
+                    'message' => 'Hanya administrator yang memiliki wewenang melihat catatan Audit Log.',
+                ],
+                'meta' => [
+                    'status' => 403,
+                    'timestamp' => now()->toIso8601String(),
+                ],
+            ], 403);
+        }
+
         $limit = min(100, max(5, (int) $request->query('limit', 40)));
         $logs = $this->operasionalService->getAuditLogs($limit);
 

@@ -5,6 +5,7 @@ use App\Models\AuditLog;
 use App\Models\LaporanBulanan;
 use App\Models\TindakLanjut;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
 
@@ -40,6 +41,13 @@ test('Fase 8: validasi 4 cek laporan bulanan CSV mendeteksi selisih dan melulusk
     $badAgenRes->assertStatus(200)
         ->assertJsonPath('data.valid', false)
         ->assertJsonPath('data.empat_cek.total_agen.lulus', false);
+
+    // 4. Uji batas ukuran berkas unggahan CSV (max:2048 KB) -> berkas 3000 KB ditolak 422
+    $oversizedFile = UploadedFile::fake()->create('laporan_terlalu_besar.csv', 3000, 'text/csv');
+    $this->postJson('/api/operasional/unggah/validasi', [
+        'file' => $oversizedFile,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['file']);
 });
 
 test('Fase 8: unggah bulan fiktif -> run baru tercipta -> daftar prioritas ikut berubah + perbandingan baseline & mode top-N', function () {
@@ -53,6 +61,15 @@ test('Fase 8: unggah bulan fiktif -> run baru tercipta -> daftar prioritas ikut 
             ->and($prioSebelum['P11']['bulan_flag'])->toBe(0);
 
         $validCsv = $this->getJson('/api/operasional/contoh-bulan-fiktif?bulan=11')->json('data.csv');
+
+        // Pastikan nama_run "baseline-k10" juga ditolak (422) pada konfirmasi unggah
+        $this->postJson('/api/operasional/unggah/konfirmasi', [
+            'csv' => $validCsv,
+            'k' => 10,
+            'threshold' => 1.5,
+            'nama_run' => 'baseline-k10',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['nama_run']);
 
         // Konfirmasi unggah bulan fiktif (bulan 11) -> membuat analysis_run baru
         $konfirmasiRes = $this->postJson('/api/operasional/unggah/konfirmasi', [

@@ -22,8 +22,9 @@ test.describe('Fase 9 & Tahap 6: Uji Alur Ujung ke Ujung (E2E), Responsivitas, A
     await page.goto('/masuk');
     await expect(page.getByTestId('typographic-login-page')).toBeVisible();
 
-    await page.getByRole('button', { name: /Isi Akun Admin/i }).click();
-    await page.getByRole('button', { name: /Buka Buku Besar Pengawasan/i }).click();
+    await page.fill('#login-email', 'admin@bintankab.go.id');
+    await page.fill('#login-password', 'admin123');
+    await page.getByRole('button', { name: /Masuk ke Sistem Pengawasan/i }).click();
 
     await expect(page.getByTestId('ringkasan-page')).toBeVisible();
     await expect(page.getByTestId('ringkasan-editorial-headline')).toContainText('28');
@@ -304,8 +305,9 @@ test.describe('Fase 9 & Tahap 6: Uji Alur Ujung ke Ujung (E2E), Responsivitas, A
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/masuk');
-    await page.getByRole('button', { name: /Isi Akun Petugas/i }).click();
-    await page.getByRole('button', { name: /Buka Buku Besar Pengawasan/i }).click();
+    await page.fill('#login-email', 'petugas@bintankab.go.id');
+    await page.fill('#login-password', 'petugas123');
+    await page.getByRole('button', { name: /Masuk ke Sistem Pengawasan/i }).click();
     await expect(page.getByTestId('ringkasan-page')).toBeVisible();
 
     const viewports = [

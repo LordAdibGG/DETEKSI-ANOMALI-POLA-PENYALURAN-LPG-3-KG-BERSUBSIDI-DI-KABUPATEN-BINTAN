@@ -95,18 +95,24 @@ describe('Fase 4 — Design System, Shell Editorial, Pita Bulan & Mode Gelap', (
   it('membedakan tampilan DataTable antara peran Petugas (tanpa nama pangkalan) dan Admin (dengan nama pangkalan)', () => {
     renderRoute('/__kit');
 
+    // Indikator Peran di header adalah badge statis (bukan tombol pengalih)
+    const roleBadge = screen.getByTestId('role-badge');
+    expect(roleBadge.tagName).toBe('SPAN');
+    expect(roleBadge).toHaveTextContent('Petugas Monev');
+
     // Default adalah petugas: kolom Nama Pangkalan tidak ditampilkan
     expect(screen.queryByText('Pangkalan KJP Kijang Kota I')).not.toBeInTheDocument();
     expect(screen.getByText('P01')).toBeInTheDocument();
 
-    // Beralih ke peran Admin
-    const roleSwitcher = screen.getByTestId('role-switcher');
-    fireEvent.click(roleSwitcher);
+    // Beralih ke peran Admin menggunakan tombol uji internal spesimen /__kit
+    const kitRoleSwitcher = screen.getByTestId('kit-role-switcher');
+    fireEvent.click(kitRoleSwitcher);
 
+    expect(screen.getByTestId('role-badge')).toHaveTextContent('Admin Setda');
     expect(screen.getByText('Pangkalan KJP Kijang Kota I')).toBeInTheDocument();
   });
 
-  it('menampilkan halaman login tipografis di /masuk dengan kolofon riset dan pengisi cepat', () => {
+  it('menampilkan halaman login tipografis di /masuk dengan kolofon riset, formulir autentikasi, serta pendaftaran akun baru', async () => {
     renderRoute('/masuk');
 
     expect(screen.getByTestId('typographic-login-page')).toBeInTheDocument();
@@ -114,10 +120,33 @@ describe('Fase 4 — Design System, Shell Editorial, Pita Bulan & Mode Gelap', (
     expect(screen.getAllByText(/30 Pangkalan/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/293 Bulan/i)).toBeInTheDocument();
 
-    const btnPetugas = screen.getByRole('button', { name: /Isi Akun Petugas/i });
-    fireEvent.click(btnPetugas);
-
     const emailInput = screen.getByLabelText(/Alamat Surel/i) as HTMLInputElement;
+    fireEvent.change(emailInput, { target: { value: 'petugas@bintankab.go.id' } });
     expect(emailInput.value).toBe('petugas@bintankab.go.id');
+
+    // Beralih ke formulir Daftar Akun Baru
+    fireEvent.click(screen.getByTestId('btn-switch-register'));
+    expect(screen.getByTestId('form-register')).toBeInTheDocument();
+    expect(screen.getByText(/Pendaftaran Akun Baru/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Nama Lengkap/i), {
+      target: { value: 'Petugas Baru Bintan' },
+    });
+    fireEvent.change(screen.getByLabelText(/Alamat Surel Kedinasan/i), {
+      target: { value: 'baru@bintankab.go.id' },
+    });
+    fireEvent.change(screen.getByLabelText(/Kata Sandi \(Min\. 6\)/i), {
+      target: { value: 'rahasia123' },
+    });
+    fireEvent.change(screen.getByLabelText(/Ulangi Kata Sandi/i), {
+      target: { value: 'rahasia123' },
+    });
+    fireEvent.click(screen.getByTestId('btn-submit-register'));
+
+    const banner = await screen.findByTestId('register-success-banner');
+    expect(banner).toBeInTheDocument();
+    expect((screen.getByLabelText(/Alamat Surel Kedinasan/i) as HTMLInputElement).value).toBe(
+      'baru@bintankab.go.id'
+    );
   });
 });

@@ -45,7 +45,8 @@ class AnalysisService
         ?int $userId = null,
         ?int $topN = null,
         bool $fallbackLocal = false,
-        bool $isAdmin = true
+        bool $isAdmin = true,
+        string $ip = '127.0.0.1'
     ): array {
         $mlUrl = rtrim((string) config('services.ml.url', 'http://127.0.0.1:8001'), '/');
         $mlKey = (string) config('services.ml.key', '');
@@ -126,9 +127,15 @@ class AnalysisService
                 ? sprintf('run-k%d-top%d-%s', $k, $topN, now()->format('YmdHis'))
                 : sprintf('run-k%d-thr%s-%s', $k, str_replace('.', '_', (string) $threshold), now()->format('YmdHis')));
 
+        if (strtolower($runName) === 'baseline-k10') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'nama' => ['Nama run "baseline-k10" adalah run acuan utama sistem dan tidak boleh ditimpa.'],
+            ]);
+        }
+
         $now = now();
 
-        $run = DB::transaction(function () use ($payload, $k, $effectiveThreshold, $topN, $runName, $catatan, $userId, $now) {
+        $run = DB::transaction(function () use ($payload, $k, $effectiveThreshold, $topN, $runName, $catatan, $userId, $ip, $now) {
             $defaultNote = $topN !== null && $topN > 0
                 ? "Run analisis LOF mode kapasitas Top-{$topN} pangkalan (k={$k}, batas efektif=" . round($effectiveThreshold, 2) . ")."
                 : "Run analisis LOF via ml-service (k={$k}, threshold={$effectiveThreshold}).";
@@ -254,7 +261,7 @@ class AnalysisService
                     'top_n' => $topN,
                     'ditandai' => $payload['ringkasan']['ditandai'] ?? count(array_filter($lofBatch, fn ($r) => $r['flag'])),
                 ],
-                'ip_address' => '127.0.0.1',
+                'ip_address' => $ip,
             ]);
 
             return $run;

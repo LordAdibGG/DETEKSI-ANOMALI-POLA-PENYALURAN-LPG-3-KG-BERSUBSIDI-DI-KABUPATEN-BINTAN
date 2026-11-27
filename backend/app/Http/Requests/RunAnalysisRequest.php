@@ -21,7 +21,16 @@ class RunAnalysisRequest extends FormRequest
             'threshold' => ['nullable', 'numeric', 'min:0.5', 'max:10.0'],
             'top_n' => ['nullable', 'integer', 'min:1', 'max:30'],
             'fallback_local' => ['nullable', 'boolean'],
-            'nama' => ['nullable', 'string', 'max:100'],
+            'nama' => [
+                'nullable',
+                'string',
+                'max:100',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (strtolower(trim((string) $value)) === 'baseline-k10') {
+                        $fail('Nama run "baseline-k10" adalah run acuan utama sistem dan tidak boleh ditimpa.');
+                    }
+                },
+            ],
             'catatan' => ['nullable', 'string', 'max:500'],
         ];
     }

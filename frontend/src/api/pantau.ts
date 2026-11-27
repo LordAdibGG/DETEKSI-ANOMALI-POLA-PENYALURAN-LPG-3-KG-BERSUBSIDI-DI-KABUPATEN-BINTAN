@@ -432,9 +432,7 @@ const snapshot = hydrateSnapshot();
 // Dev: API Laravel di port 8000. Produksi (build disalin ke backend/public): satu origin, tanpa CORS.
 const API_BASE = API_BASE_URL;
 
-let cachedSanctumTokens: Partial<Record<UserRole, string>> = {};
-
-async function resolveBearerToken(role: UserRole, existingToken?: string | null): Promise<string | null> {
+async function resolveBearerToken(_role: UserRole, existingToken?: string | null): Promise<string | null> {
   if (existingToken && !existingToken.startsWith('demo-token-')) {
     return existingToken;
   }
@@ -450,35 +448,7 @@ async function resolveBearerToken(role: UserRole, existingToken?: string | null)
   } catch {
     // Abaikan kendala localStorage
   }
-  if (cachedSanctumTokens[role]) {
-    return cachedSanctumTokens[role]!;
-  }
-
-  const credentials =
-    role === 'admin'
-      ? { email: 'admin@bintankab.go.id', password: 'admin123' }
-      : { email: 'petugas@bintankab.go.id', password: 'petugas123' };
-
-  try {
-    const res = await fetch(`${API_BASE}/api/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(credentials),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const realToken = json?.data?.token;
-    if (typeof realToken === 'string' && realToken.length > 0) {
-      cachedSanctumTokens[role] = realToken;
-      return realToken;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export function getSnapshotRingkasan(bulan?: number | null): RingkasanData {

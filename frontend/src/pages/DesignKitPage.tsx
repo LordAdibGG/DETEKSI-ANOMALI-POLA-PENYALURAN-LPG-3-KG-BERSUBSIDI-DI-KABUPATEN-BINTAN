@@ -597,6 +597,7 @@ export function DesignKitPage() {
               <Button
                 variant="sekunder"
                 size="sm"
+                data-testid="kit-role-switcher"
                 onClick={() => loginDemo(user?.role === 'admin' ? 'petugas' : 'admin')}
               >
                 Uji Peran: {user?.role === 'admin' ? 'Admin (Nama Tampil)' : 'Petugas (Kode Saja)'}

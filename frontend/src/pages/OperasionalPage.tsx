@@ -32,7 +32,7 @@ import { useAuth } from '../context/AuthContext';
 
 export function OperasionalPage() {
   const { user, token } = useAuth();
-  const role = user?.role ?? 'admin';
+  const role = user?.role ?? 'petugas';
   const isAdmin = role === 'admin';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -73,13 +73,16 @@ export function OperasionalPage() {
   const { data: auditLogs = getRuntimeAuditLogs(), refetch: refetchAuditLogs } = useQuery({
     queryKey: ['audit-log', role],
     queryFn: () => fetchAuditLogs(role, token),
-    initialData: () => getRuntimeAuditLogs(),
+    initialData: () => (isAdmin ? getRuntimeAuditLogs() : []),
+    enabled: isAdmin,
   });
 
   const syncRuntimeQueries = () => {
     setRunsList(getRuntimeRuns(role));
     queryClient.setQueryData(['tindak-lanjut', role], getRuntimeDaftarTindakLanjut(role));
-    queryClient.setQueryData(['audit-log', role], getRuntimeAuditLogs());
+    if (isAdmin) {
+      queryClient.setQueryData(['audit-log', role], getRuntimeAuditLogs());
+    }
   };
 
   const handleLoadContohFiktif = () => {
@@ -129,6 +132,12 @@ export function OperasionalPage() {
           : null;
       const res = await fetchValidasiUnggah(csvText, expected, role, token);
       setValidasiResult(res);
+    } catch {
+      pushToast({
+        judul: 'Gagal Memvalidasi Berkas CSV',
+        deskripsi: 'Pastikan format kolom CSV sesuai dengan struktur laporan bulanan KJP 2026.',
+        nada: 'anomali',
+      });
     } finally {
       setIsValidating(false);
     }
@@ -158,6 +167,12 @@ export function OperasionalPage() {
         judul: `Analisis ${validasiResult.nama_bulan} 2026 Selesai`,
         deskripsi: `Run baru "${res.run.nama}" tercipta. ${res.perbandingan_baseline.pangkalan_masuk.length} pangkalan baru masuk daftar prioritas.`,
         nada: 'berhasil',
+      });
+    } catch {
+      pushToast({
+        judul: 'Gagal Menyimpan Laporan Bulanan',
+        deskripsi: 'Terjadi kendala saat menyimpan laporan atau memicu analisis LOF.',
+        nada: 'anomali',
       });
     } finally {
       setIsConfirming(false);
@@ -189,6 +204,12 @@ export function OperasionalPage() {
           2
         )}).`,
         nada: 'berhasil',
+      });
+    } catch {
+      pushToast({
+        judul: 'Gagal Menjalankan Analisis Parameter',
+        deskripsi: 'Periksa sambungan layanan atau nilai parameter k dan ambang LOF.',
+        nada: 'anomali',
       });
     } finally {
       setIsRunningParam(false);
@@ -223,7 +244,9 @@ export function OperasionalPage() {
       setCatatanTl('');
       syncRuntimeQueries();
       await refetchTindakLanjut();
-      await refetchAuditLogs();
+      if (isAdmin) {
+        await refetchAuditLogs();
+      }
       await queryClient.invalidateQueries({ queryKey: ['prioritas'] });
       await queryClient.invalidateQueries({ queryKey: ['profil-pangkalan'] });
 
@@ -241,7 +264,9 @@ export function OperasionalPage() {
     const items = getSnapshotPrioritas({ sort: 'maks_lof_desc', role });
     const csvContent = buildPrioritasCsvString(items, role);
     syncRuntimeQueries();
-    void refetchAuditLogs();
+    if (isAdmin) {
+      void refetchAuditLogs();
+    }
 
     if (typeof window !== 'undefined' && typeof URL.createObjectURL === 'function') {
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1139,7 +1164,7 @@ export function OperasionalPage() {
 
         <AturanGaris />
 
-        {/* 4. AUDIT LOG AKSI PENTING */}
+        {/* 4. AUDIT LOG AKSI PENTING (KHUSUS ADMIN) */}
         <section
           aria-labelledby="heading-audit-log"
           data-testid="section-audit-log"
@@ -1148,48 +1173,59 @@ export function OperasionalPage() {
           <div className="flex items-end justify-between">
             <div>
               <span className="font-tabular text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                4. JEJAK AUDIT OPERASIONAL (AUDIT LOG)
+                4. JEJAK AUDIT OPERASIONAL (AUDIT LOG) · KHUSUS ADMIN
               </span>
               <h2
                 id="heading-audit-log"
                 className="font-editorial text-2xl font-bold text-[var(--text-ink)]"
               >
-                Catatan Aksi Penting Sistem ({auditLogs.length} Entri)
+                {isAdmin
+                  ? `Catatan Aksi Penting Sistem (${auditLogs.length} Entri)`
+                  : 'Catatan Aksi Penting Sistem'}
               </h2>
             </div>
           </div>
 
-          <div className="border border-[var(--border-strong)] bg-[var(--surface-paper)] overflow-x-auto">
-            <table
-              data-testid="tabel-audit-log"
-              className="w-full border-collapse text-left font-tabular text-xs"
+          {!isAdmin ? (
+            <div
+              data-testid="audit-log-restricted"
+              className="border border-[var(--border-rule)] bg-[var(--surface-subtle)] p-4 text-xs text-[var(--text-muted)]"
             >
-              <thead>
-                <tr className="border-b border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[11px] uppercase text-[var(--text-muted)]">
-                  <th className="py-2 px-3">ID</th>
-                  <th className="py-2 px-3">Aksi</th>
-                  <th className="py-2 px-3">Pelaku</th>
-                  <th className="py-2 px-3">Entitas</th>
-                  <th className="py-2 px-3">Rincian</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-rule)]">
-                {auditLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-2 px-3 text-[var(--text-muted)]">#{log.id}</td>
-                    <td className="py-2 px-3 font-semibold text-[var(--accent-anomali-teks)]">
-                      {log.aksi}
-                    </td>
-                    <td className="py-2 px-3">{log.oleh}</td>
-                    <td className="py-2 px-3">{log.entitas ?? '—'}</td>
-                    <td className="py-2 px-3 font-sans text-[var(--text-muted)]">
-                      {log.detail ? JSON.stringify(log.detail) : '—'}
-                    </td>
+              Peran Anda saat ini adalah <strong>Petugas Monev</strong>. Tabel Jejak Audit Operasional (Audit Log) disembunyikan dan hanya dapat diakses oleh <strong>Administrator Setda</strong>.
+            </div>
+          ) : (
+            <div className="border border-[var(--border-strong)] bg-[var(--surface-paper)] overflow-x-auto">
+              <table
+                data-testid="tabel-audit-log"
+                className="w-full border-collapse text-left font-tabular text-xs"
+              >
+                <thead>
+                  <tr className="border-b border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[11px] uppercase text-[var(--text-muted)]">
+                    <th className="py-2 px-3">ID</th>
+                    <th className="py-2 px-3">Aksi</th>
+                    <th className="py-2 px-3">Pelaku</th>
+                    <th className="py-2 px-3">Entitas</th>
+                    <th className="py-2 px-3">Rincian</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-rule)]">
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="py-2 px-3 text-[var(--text-muted)]">#{log.id}</td>
+                      <td className="py-2 px-3 font-semibold text-[var(--accent-anomali-teks)]">
+                        {log.aksi}
+                      </td>
+                      <td className="py-2 px-3">{log.oleh}</td>
+                      <td className="py-2 px-3">{log.entitas ?? '—'}</td>
+                      <td className="py-2 px-3 font-sans text-[var(--text-muted)]">
+                        {log.detail ? JSON.stringify(log.detail) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </div>
     </div>

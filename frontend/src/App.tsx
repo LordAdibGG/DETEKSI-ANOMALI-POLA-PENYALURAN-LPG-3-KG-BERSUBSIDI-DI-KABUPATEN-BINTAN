@@ -1,7 +1,9 @@
 import { Suspense, lazy, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Link, Routes, Route } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
+import { Button } from './components/ui/Button';
+import { EmptyState } from './components/ui/EmptyState';
 import { Skeleton } from './components/ui/Skeleton';
 import { ToastProvider } from './components/ui/Toast';
 import { AuthProvider } from './context/AuthContext';
@@ -227,6 +229,26 @@ export function AppRoutes() {
           element={
             <Halaman>
               <OperasionalPage />
+            </Halaman>
+          }
+        />
+
+        {/* Penanganan rute tidak ditemukan (404) */}
+        <Route
+          path="*"
+          element={
+            <Halaman>
+              <EmptyState
+                kode="404 · HALAMAN TIDAK DITEMUKAN"
+                judul="Alamat halaman yang Anda tuju tidak terdaftar"
+                deskripsi="Gunakan menu navigasi utama di bagian atas untuk membuka Ringkasan, Daftar Prioritas, Peta Panas, Temuan Aturan, Metode, atau Operasional."
+              >
+                <Link to="/ringkasan">
+                  <Button variant="utama" size="sm">
+                    Kembali ke Ringkasan Pengawasan
+                  </Button>
+                </Link>
+              </EmptyState>
             </Halaman>
           }
         />

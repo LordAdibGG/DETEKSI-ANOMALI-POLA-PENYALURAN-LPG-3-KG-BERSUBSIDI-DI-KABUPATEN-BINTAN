@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\Route;
 // Fase 0: Health check publik
 Route::get('/health', HealthController::class)->name('api.health');
 
-// Fase 2: Otentikasi Sanctum Bearer Token (dengan rate limit pada login)
+// Fase 2: Otentikasi Sanctum Bearer Token (dengan rate limit pada login & registrasi akun baru)
 Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('throttle:login')
     ->name('api.auth.login');
+Route::post('/auth/register', [AuthController::class, 'register'])
+    ->name('api.auth.register');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');

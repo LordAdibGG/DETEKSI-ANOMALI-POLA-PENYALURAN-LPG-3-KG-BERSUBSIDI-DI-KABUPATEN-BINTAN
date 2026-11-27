@@ -483,7 +483,8 @@ class OperasionalService
             userId: $userId,
             topN: $topN,
             fallbackLocal: true,
-            isAdmin: $isAdmin
+            isAdmin: $isAdmin,
+            ip: $ip
         );
 
         $prioritasTerbaru = $this->pantauDataService->getPrioritas(['sort' => 'bulan_flag_desc'], $isAdmin);

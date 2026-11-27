@@ -24,7 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
-  const { user, token, loginDemo, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
@@ -95,23 +95,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Pengalih Peran Cepat untuk Evaluasi Petugas vs Admin */}
+            {/* Indikator Peran Aktif (Badge Statis) */}
             <div className="flex items-center gap-1.5">
               <span>Peran:</span>
-              <button
-                type="button"
-                onClick={() => loginDemo(user?.role === 'admin' ? 'petugas' : 'admin')}
-                data-testid="role-switcher"
-                className="uppercase font-semibold text-[var(--text-ink)] underline underline-offset-4 hover:text-[var(--accent-anomali-teks)] cursor-pointer"
-                title="Klik untuk beralih tampilan antara Admin (nama pangkalan tampil) dan Petugas (hanya kode P01-P30)"
+              <span
+                data-testid="role-badge"
+                className="uppercase font-semibold text-[var(--text-ink)] border border-[var(--border-rule)] bg-[var(--surface-paper)] px-2 py-0.5"
               >
                 {user?.role === 'admin' ? 'Admin Setda' : 'Petugas Monev'}
-              </button>
+              </span>
             </div>
 
             <span className="text-[var(--text-soft)]">·</span>
 
-            {/* Pengalih Mode Terang / Gelap */}
+            {/* Mode Terang / Gelap */}
             <button
               type="button"
               onClick={toggleTheme}
@@ -121,15 +118,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               Mode: {theme === 'terang' ? 'Terang' : 'Gelap'}
             </button>
-
-            <span className="text-[var(--text-soft)]">·</span>
-
-            <Link
-              to="/masuk"
-              className="uppercase tracking-wider hover:text-[var(--text-ink)] underline underline-offset-4"
-            >
-              Lembar Masuk
-            </Link>
 
             <span className="text-[var(--text-soft)]">·</span>
 
@@ -222,12 +210,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <span>30 Pangkalan (P01–P30) · 293 Pangkalan-Bulan · 28 Ditandai</span>
-            <Link
-              to="/__kit"
-              className="underline underline-offset-4 hover:text-[var(--text-ink)]"
-            >
-              Spesimen Desain (/__kit)
-            </Link>
             <Link
               to="/status-fondasi"
               className="underline underline-offset-4 hover:text-[var(--text-ink)]"
